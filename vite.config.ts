@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite"
 import path from "path"
 
 export default defineConfig({
+  base: '/local-voice-chat/',
+
   plugins: [react(), tailwindcss()],
   server: {
     // Enable SharedArrayBuffer → multi-threaded ONNX WASM in local dev (matches vercel.json).
