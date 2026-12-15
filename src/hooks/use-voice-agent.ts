@@ -315,20 +315,20 @@ export function useVoiceAgent() {
         const voiceProfile = ttsEnabled
           ? getVoiceProfile(ttsRef.current.engine, ttsRef.current.voice)
           : null
-        const systemPrompt = buildSystemPrompt(lastUserText, ttsEnabled, voiceProfile)
+        const systemPrompt = buildSystemPrompt(lastUserText, ttsEnabled, voiceProfile) + " IMPORTANT: Reply in 1 to 2 short sentences maximum."
         const toolsEnabled = shouldEnableTools(
           selectedVariant,
           prefsRef.current.experimentalToolsEnabled,
         )
         let maxTokens = getLLMMaxTokens(selectedVariant, ttsEnabled)
         if (ttsEnabled) {
-          maxTokens = Math.max(maxTokens, 512)
+          maxTokens = Math.min(maxTokens, 140)
         }
         if (prefsRef.current.useThinking && selectedVariant.capabilities.thinking) {
-          maxTokens = Math.max(maxTokens * 4, 2048)
+          maxTokens = Math.max(maxTokens * 4, 1024)
         }
         if (toolsEnabled) {
-          maxTokens = Math.max(maxTokens * 4, 2048)
+          maxTokens = Math.max(maxTokens * 4, 1024)
         }
 
         let assistantMessage = ''
@@ -408,7 +408,6 @@ export function useVoiceAgent() {
               updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
             } else if (event.type === 'tool_result') {
               toolResults = [...toolResults, event.result]
-              // Continuation round: replace prior thinking so we don't stack confused reasoning.
               thinkingMessage = ''
               updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
             }
@@ -503,7 +502,6 @@ export function useVoiceAgent() {
                 updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
               } else if (event.type === 'tool_result') {
                 toolResults = [...toolResults, event.result]
-                // Continuation round: replace prior thinking so we don't stack confused reasoning.
                 thinkingMessage = ''
                 updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
               }
@@ -627,18 +625,6 @@ export function useVoiceAgent() {
       } finally {
         isProcessingRef.current = false
         abortControllerRef.current = null
-
-        if (pendingUserInputRef.current) {
-          const pendingText = pendingUserInputRef.current
-          pendingUserInputRef.current = null
-          console.debug("[Voice] Processing pending input:", pendingText)
-          const userMessage: ChatMessage = { role: "user", content: pendingText, createdAt: Date.now() }
-          setMessages((prev) => [...prev, userMessage])
-          pendingInputTimeoutRef.current = setTimeout(() => {
-            pendingInputTimeoutRef.current = null
-            handleLLMResponse([...messagesRef.current, userMessage])
-          }, 0)
-        }
       }
     },
     [tts],
@@ -741,26 +727,20 @@ export function useVoiceAgent() {
             setStatus("loading")
             setStatusMessage(message)
           } else if (msgStatus === "listening") {
-            if (isCallActiveRef.current || isMicActiveRef.current) {
+            if (!isProcessingRef.current && (isCallActiveRef.current || isMicActiveRef.current)) {
               setStatus("listening")
               setStatusMessage("Listening...")
             }
           } else if (msgStatus === "recording") {
-            setStatus("recording")
-            setStatusMessage("Recording...")
-
-            // Barge-in: Interrupt assistant if user starts speaking while assistant is thinking/speaking
-            const isAssistantActive = isProcessingRef.current || tts.isSpeaking || tts.isSynthesizing
-            if (prefsRef.current.bargeInEnabled && isAssistantActive && (isCallActiveRef.current || isMicActiveRef.current)) {
-              console.log("[Voice] Barge-in! User started speaking. Interrupting assistant response.")
-              abortActiveGeneration()
-              if (prefsRef.current.ttsEnabled) {
-                tts.stop()
-              }
+            if (!isProcessingRef.current) {
+              setStatus("recording")
+              setStatusMessage("Recording...")
             }
           } else if (msgStatus === "transcribing") {
-            setStatus("transcribing")
-            setStatusMessage("Transcribing...")
+            if (!isProcessingRef.current) {
+              setStatus("transcribing")
+              setStatusMessage("Transcribing...")
+            }
           }
           break
 
@@ -770,18 +750,6 @@ export function useVoiceAgent() {
             console.log("[STT]", text)
 
             if (isProcessingRef.current) {
-              if (prefsRef.current.bargeInEnabled) {
-                console.debug("[Voice] Interrupting - new user input")
-                abortControllerRef.current?.abort()
-
-                abortLLMVariant(getLLMVariant(selectedVariantIdRef.current), getLLMHandles())
-                if (prefsRef.current.ttsEnabled) {
-                  tts.stop()
-                }
-                pendingUserInputRef.current = text.trim()
-              } else {
-                console.debug("[Voice] Barge-in disabled. Ignoring user voice input during processing.")
-              }
               return
             }
 
@@ -793,8 +761,6 @@ export function useVoiceAgent() {
 
         case "transcript_full_result":
           console.log('[STT] transcript_full_result received, text:', JSON.stringify(text))
-          // Use a sentinel for empty results so the UI can distinguish
-          // "never ran" (null) from "ran but detected no speech" ("")
           setSttTranscriptResult(text ?? "")
           setSttTranscribing(false)
           setStatus("ready")
@@ -873,7 +839,7 @@ export function useVoiceAgent() {
         variantId: selectedId,
         useThinking: selection.useThinking,
         experimentalToolsEnabled: selection.experimentalToolsEnabled,
-        bargeInEnabled: prefsRef.current.bargeInEnabled,
+        bargeInEnabled: false,
         configured: true,
       }
       savePreferences(newPrefs)
@@ -1152,8 +1118,8 @@ export function useVoiceAgent() {
     prefsRef.current = next
   }, [])
 
-  const setBargeInEnabled = useCallback((enabled: boolean) => {
-    const next = { ...prefsRef.current, bargeInEnabled: enabled, configured: true }
+  const setBargeInEnabled = useCallback((_enabled: boolean) => {
+    const next = { ...prefsRef.current, bargeInEnabled: false, configured: true }
     savePreferences(next)
     setPrefs(next)
     prefsRef.current = next
