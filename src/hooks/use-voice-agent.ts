@@ -304,7 +304,7 @@ export function useVoiceAgent() {
       try {
         setMessages((prev) => [...prev, { role: 'assistant', content: '', createdAt: Date.now() }])
 
-        const MAX_HISTORY = IS_IOS ? 4 : 10
+        const MAX_HISTORY = IS_IOS ? 4 : 100
         const recentHistory = conversationHistory.slice(-MAX_HISTORY)
         const chatMessages = recentHistory.map((m) => ({ role: m.role, content: m.content }))
         const lastUserText =
