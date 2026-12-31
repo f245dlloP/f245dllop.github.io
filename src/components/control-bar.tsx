@@ -261,7 +261,7 @@ export function ControlBar({
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">
-                            {pendingFile && (
+              {pendingFile && (
                 <div className="inline-flex items-center gap-2 mb-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1 text-xs text-zinc-300 w-fit">
                   <span className="truncate max-w-[200px]">📄 {pendingFile.name}</span>
                   <button type="button" onClick={onClearPendingFile} className="text-zinc-500 hover:text-zinc-200">
@@ -269,30 +269,8 @@ export function ControlBar({
                   </button>
                 </div>
               )}
-                                <input
-                    type="file"
-                    accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"
-                    ref={textFileInputRef}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (file && onFileSelect) onFileSelect(file)
-                      if (textFileInputRef.current) textFileInputRef.current.value = ""
-                    }}
-                    disabled={status !== "ready"}
-                    className="hidden"
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => textFileInputRef.current?.click()}
-                    disabled={status !== "ready"}
-                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-full flex-shrink-0"
-                    title="Adjuntar archivo de texto"
-                  >
-                    <Paperclip className="h-4 w-4" />
-                  </Button>
-{canAttachImage && (
+
+              {pendingImage && (
                 <div className="relative inline-block mb-1 group">
                   <img
                     src={pendingImage}
@@ -317,6 +295,30 @@ export function ControlBar({
                   }}
                   className="flex-1 flex items-center bg-white/[0.04] border border-white/[0.08] rounded-xl px-2.5 py-1.5 gap-2"
                 >
+                  <input
+                    type="file"
+                    accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"
+                    ref={textFileInputRef}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file && onFileSelect) onFileSelect(file)
+                      if (textFileInputRef.current) textFileInputRef.current.value = ""
+                    }}
+                    disabled={status !== "ready"}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => textFileInputRef.current?.click()}
+                    disabled={status !== "ready"}
+                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-full flex-shrink-0"
+                    title="Adjuntar archivo de texto"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </Button>
+
                   {canAttachImage && (
                     <div className="flex-shrink-0">
                       <input
