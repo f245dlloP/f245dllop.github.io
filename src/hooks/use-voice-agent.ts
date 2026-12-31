@@ -84,6 +84,7 @@ export function useVoiceAgent() {
     () => loadPreferences().variantId || DEFAULT_VARIANT_ID,
   )
   const [pendingImage, setPendingImage] = useState<string | null>(null)
+    const [pendingFile, setPendingFile] = useState<{ name: string; text: string } | null>(null)
   const [sttLoadProgress, setSttLoadProgress] = useState(0)
   const [sttTranscriptResult, setSttTranscriptResult] = useState<string | null>(null)
   const [sttTranscribing, setSttTranscribing] = useState(false)
@@ -918,7 +919,18 @@ export function useVoiceAgent() {
       console.error("Failed to process image:", err)
     }
   }, [])
-
+  const handleFileSelect = useCallback(async (file: File) => {
+    try {
+      const text = await file.text()
+      const MAX_CHARS = 20000
+      setPendingFile({
+        name: file.name,
+        text: text.length > MAX_CHARS ? text.slice(0, MAX_CHARS) + "\n[...archivo recortado...]" : text,
+      })
+    } catch (err) {
+      console.error("Failed to read file:", err)
+    }
+  }, [])
   const startListening = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -1074,13 +1086,16 @@ export function useVoiceAgent() {
   const submitQuery = useCallback(
     (content: string, image?: string) => {
       const trimmed = content.trim()
-      if ((!trimmed && !image) || status !== 'ready') return
+      if ((!trimmed && !image && !pendingFile) || status !== 'ready') return
       if (prefsRef.current.ttsEnabled) {
         tts.preparePlayback()
       }
+      const fullText = pendingFile
+        ? `Archivo "${pendingFile.name}":\n\n${pendingFile.text}\n\n${trimmed}`
+        : trimmed
       const userMessage: ChatMessage = {
         role: 'user',
-        content: trimmed,
+        content: fullText,
         image,
         createdAt: Date.now(),
       }
@@ -1088,14 +1103,15 @@ export function useVoiceAgent() {
       handleLLMResponse([...messagesRef.current, userMessage])
       setTextInput('')
       setPendingImage(null)
+      setPendingFile(null)
     },
-    [status, handleLLMResponse, tts],
+    [status, handleLLMResponse, tts, pendingFile],
   )
-
+  
   const submitTextMessage = useCallback(() => {
-    if ((!textInput.trim() && !pendingImage) || status !== "ready") return
+    if ((!textInput.trim() && !pendingImage && !pendingFile) || status !== "ready") return
     submitQuery(textInput.trim(), pendingImage || undefined)
-  }, [textInput, pendingImage, status, submitQuery])
+  }, [textInput, pendingImage, pendingFile, status, submitQuery])
 
   const setHindiTypingEnabled = useCallback((enabled: boolean) => {
     const next = { ...prefsRef.current, hindiTypingEnabled: enabled, configured: true }
@@ -1239,6 +1255,9 @@ export function useVoiceAgent() {
     handleSetupStart,
     handleResetPreferences,
     handleImageSelect,
+        pendingFile,
+    setPendingFile,
+    handleFileSelect,
     submitTextMessage,
     submitQuery,
     toggleMicMute,
