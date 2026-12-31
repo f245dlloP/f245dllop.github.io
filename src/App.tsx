@@ -274,6 +274,9 @@ export default function App() {
                     isMobile={agent.isMobile}
                     textInput={agent.textInput}
                     pendingImage={agent.pendingImage}
+                    pendingFile={agent.pendingFile}
+                    onFileSelect={agent.handleFileSelect}
+                    onClearPendingFile={() => agent.setPendingFile(null)}
                     selectedLLMId={agent.selectedLLMId}
                     prefs={agent.prefs}
                     tts={agent.tts}
