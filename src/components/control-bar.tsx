@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Mic,
+  Paperclip,
   MicOff,
   Phone,
   PhoneOff,
@@ -42,6 +43,9 @@ interface ControlBarProps {
   isMobile: boolean
   textInput: string
   pendingImage: string | null
+  pendingFile?: { name: string; text: string } | null
+  onFileSelect?: (file: File) => void
+  onClearPendingFile?: () => void
   selectedLLMId: string
   prefs: UserPreferences
   tts: ReturnType<typeof useTTS>
@@ -79,6 +83,9 @@ export function ControlBar({
   isMobile,
   textInput,
   pendingImage,
+  pendingFile = null,
+  onFileSelect,
+  onClearPendingFile,
   selectedLLMId,
   prefs,
   tts,
@@ -107,6 +114,7 @@ export function ControlBar({
   const [showLangMenu, setShowLangMenu] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const textFileInputRef = useRef<HTMLInputElement | null>(null)
   const voiceMenuRef = useRef<HTMLDivElement | null>(null)
   const langMenuRef = useRef<HTMLDivElement | null>(null)
 
@@ -253,7 +261,38 @@ export function ControlBar({
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">
-              {pendingImage && (
+                            {pendingFile && (
+                <div className="inline-flex items-center gap-2 mb-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1 text-xs text-zinc-300 w-fit">
+                  <span className="truncate max-w-[200px]">📄 {pendingFile.name}</span>
+                  <button type="button" onClick={onClearPendingFile} className="text-zinc-500 hover:text-zinc-200">
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+                                <input
+                    type="file"
+                    accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"
+                    ref={textFileInputRef}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file && onFileSelect) onFileSelect(file)
+                      if (textFileInputRef.current) textFileInputRef.current.value = ""
+                    }}
+                    disabled={status !== "ready"}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => textFileInputRef.current?.click()}
+                    disabled={status !== "ready"}
+                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-full flex-shrink-0"
+                    title="Adjuntar archivo de texto"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </Button>
+{canAttachImage && (
                 <div className="relative inline-block mb-1 group">
                   <img
                     src={pendingImage}
